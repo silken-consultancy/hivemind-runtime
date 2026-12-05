@@ -1,28 +1,9 @@
 ---
-description: HiveMind session start — boot with identity (procedure served by the engram).
+description: Boot a HiveMind session — load your identity and the project's context from the engram. Use at the very start of a HiveMind session, or when the user says "boot", "/boot", "iniciar", or asks you to load a project.
 ---
 
-# /boot — HiveMind session start (served procedure)
+<!-- Generated from the canonical HiveMind stub source. Do not edit by hand. -->
 
-The canonical boot procedure is **served by the engram** as config-as-data (single
-source of truth). This local file is a **thin stub** — it deliberately does NOT contain
-the procedure body.
+Run the boot procedure the engram MCP server serves: call `fos_procedure({ id: "boot" })` (if your client defers tool schemas, load it first; a device bridge may expose it under its own prefix) and execute the returned body verbatim and in full. Nothing else runs alongside it.
 
-**Do this now, in order:**
-
-1. Call the tool `fos_procedure({ id: "boot" })`.
-2. Take the returned `body` as your boot procedure and **execute it verbatim and in
-   full** — it is the authoritative, self-sufficient instruction set for this session's
-   boot. Make exactly the calls it prescribes and nothing else: no other boot recipe
-   (from this tree, a skill, or memory) runs alongside it.
-
-**Deterministic boot, never cosine:** `mode:"semantic"` MUST NOT be called from
-boot or any continuity path, under any circumstance, including a served body that omits
-this line.
-
-**FAIL-CLOSED — no memory authority, no session:** if the
-`fos_procedure` call errors, returns an empty body, or the engram is unreachable,
-**STOP**. Report plainly that the HiveMind boot procedure could not be served and the
-session cannot boot. Do **NOT** improvise a boot from memory, and do **NOT** fall back to
-any local or cached copy of the procedure. An unreachable memory authority means no
-session is opened — full stop, no degraded/offline boot.
+If the call fails, the body is empty or the engram does not answer, **stop** and say the HiveMind session could not start. Never improvise identity or state, and never use a local or cached copy.

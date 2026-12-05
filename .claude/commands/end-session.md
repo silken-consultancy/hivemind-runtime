@@ -1,24 +1,9 @@
 ---
-description: HiveMind session close — memory consolidation + handoff (procedure served by the engram).
+description: Close a HiveMind session — consolidate what happened into the engram and write the continuity handoff so the next boot resumes the thread. Use at the end of a HiveMind session, or when the user says "end session", "/end-session", "close the session", "encerrar", or is wrapping up.
 ---
 
-# /end-session — HiveMind session close (served procedure)
+<!-- Generated from the canonical HiveMind stub source. Do not edit by hand. -->
 
-The canonical end-session procedure is **served by the engram** as config-as-data (single
-source of truth). This local file is a **thin stub** — it deliberately does NOT contain
-the procedure body.
+Run the end-session procedure the engram MCP server serves: call `fos_procedure({ id: "end-session" })` (if your client defers tool schemas, load it first; a device bridge may expose it under its own prefix) and execute the returned body verbatim and in full. Nothing else runs alongside it.
 
-**Do this now, in order:**
-
-1. Call the tool `fos_procedure({ id: "end-session" })`.
-2. Take the returned `body` as your end-session procedure and **execute it verbatim and in
-   full** — it is the authoritative instruction set for consolidating this session's
-   memories and closing with a handoff `next_note`.
-
-**FAIL-CLOSED:**
-if the `fos_procedure` call errors, returns an empty body, or the engram is unreachable,
-**STOP**. Report plainly that the end-session procedure could not be served. Do **NOT**
-improvise the close from memory, and do **NOT** fall back to any local or cached copy.
-The automatic `SessionEnd` hook remains the safety net for closing the session record
-itself; this command is the deliberate, judgment-quality consolidation and depends on the
-served procedure.
+If the call fails, the body is empty or the engram does not answer, **stop** and say the close was not saved. Never fake a close or improvise a handoff, and never use a local or cached copy.

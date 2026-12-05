@@ -1,27 +1,10 @@
 ---
 name: hivemind-end-session
-description: Close a HiveMind session — consolidate what happened into the engram as memory, and ALWAYS write a continuity handoff (next_note) so the next boot resumes the thread. Use at the end of a HiveMind session, or when the user says "end session", "/end-session", "close the session", "encerrar", or is wrapping up.
+description: Close a HiveMind session — consolidate what happened into the engram and write the continuity handoff so the next boot resumes the thread. Use at the end of a HiveMind session, or when the user says "end session", "/end-session", "close the session", "encerrar", or is wrapping up.
 ---
 
-# HiveMind End-Session — thin carrier for the served end-session procedure
+<!-- Generated from the canonical HiveMind stub source. Do not edit by hand. -->
 
-**This is a thin stub, not the close itself.** The authoritative end-session procedure is
-**served by the engram** (config-as-data) and fetched at invocation — so this vessel always
-runs the current canonical close (memory consolidation + the guaranteed continuity handoff),
-never a forked or stale copy.
+Run the end-session procedure the engram MCP server serves: call `fos_procedure({ id: "end-session" })` (if your client defers tool schemas, load it first; a device bridge may expose it under its own prefix) and execute the returned body verbatim and in full. Nothing else runs alongside it.
 
-Do this now, in order:
-
-1. **Make the engram tools callable.** If your client defers MCP tool schemas, load/select
-   `fos_procedure` first. Through a device bridge the tool is under the bridge's namespace
-   (e.g. `mcp__remote-devices__ENGRAM__fos_procedure`) — use whichever name your client exposes.
-
-2. **Fetch the procedure:** call `fos_procedure({ id: "end-session" })`.
-
-3. **Execute the returned `body` verbatim and in full.** It consolidates the session's memories
-   and closes the session with the continuity handoff. Make exactly the calls it prescribes and
-   nothing else: no other close recipe runs alongside it.
-
-**FAIL-CLOSED.** If the `fos_procedure` call errors, returns an empty body, or the engram is
-unreachable, **STOP** and say plainly that the close could not be served — do not fake a close
-or improvise a handoff. Never commit anything.
+If the call fails, the body is empty or the engram does not answer, **stop** and say the close was not saved. Never fake a close or improvise a handoff, and never use a local or cached copy.
