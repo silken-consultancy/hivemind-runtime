@@ -51,7 +51,8 @@
 // only knew clear/logout.
 //
 // Hence an ALLOWLIST, not a skip-list: only "prompt_input_exit" and "other"
-// close the session. Everything else — clear, resume, logout, any reason a
+// can close the session, and even those only after the claude process is
+// confirmed gone (detached watcher, see GRACE_MS below). Everything else — clear, resume, logout, any reason a
 // future Claude Code adds, or an empty/missing reason — exits 0 with NO
 // network call. An unknown future in-process reason must fail toward leaving
 // the session OPEN: a real orphan is reclaimed by the engram's server-side
@@ -86,14 +87,53 @@
 'use strict';
 
 const https = require('node:https');
+const { spawn } = require('node:child_process');
 
 // Allowlist — see "SessionEnd `reason` filtering" above. Anything not in this
 // set (including unknown/future reasons and an empty reason) never closes.
 const CLOSE_REASONS = new Set(['prompt_input_exit', 'other']);
 
+// prompt_input_exit / other do NOT prove the process is ending: a usage-limit or
+// remote-control exit fires SessionEnd while the conversation keeps running
+// (measured 2026-12-08: session closed under a live conversation, every later
+// write answered not_found). So the hook never closes inline. It hands off to a
+// detached watcher bound to the parent (claude) pid: the session closes only if
+// that process is really gone within the grace window. A process that survives
+// leaves the session open; the engram watchdog stays the net for idle ones.
+const GRACE_MS = Number(process.env.HIVEMIND_SESSIONEND_GRACE_MS) || 15000;
+const POLL_MS = Number(process.env.HIVEMIND_SESSIONEND_POLL_MS) || 250;
+const WATCH_PID = process.env.HIVEMIND_SESSIONEND_WATCH_PID || '';
+
 main();
 
+function pidAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return Boolean(err) && err.code === 'EPERM'; // exists but not ours: still alive
+  }
+}
+
+// Watcher mode: wait up to GRACE_MS for the parent to exit; close only then.
+function watch(reason) {
+  const pid = Number(WATCH_PID);
+  const deadline = Date.now() + GRACE_MS;
+  const tick = () => {
+    if (!pidAlive(pid)) return closeNow(reason);
+    if (Date.now() >= deadline) return process.exit(0); // process lives: leave the session open.
+    setTimeout(tick, POLL_MS);
+  };
+  tick();
+}
+
 function main() {
+  if (WATCH_PID) {
+    const reason = String(process.env.HIVEMIND_SESSIONEND_WATCH_REASON || '');
+    if (!CLOSE_REASONS.has(reason)) process.exit(0);
+    watch(reason);
+    return;
+  }
   let input = {};
   try {
     const raw = require('node:fs').readFileSync(0, 'utf8');
@@ -108,6 +148,25 @@ function main() {
       process.exit(0); // clear/resume/logout/unknown/empty — window may be alive, do not close.
     }
 
+    // Hand off to the detached watcher; the hook itself returns at once.
+    const child = spawn(process.execPath, [__filename], {
+      detached: true,
+      stdio: 'ignore',
+      env: Object.assign({}, process.env, {
+        HIVEMIND_SESSIONEND_WATCH_PID: String(process.ppid),
+        HIVEMIND_SESSIONEND_WATCH_REASON: reason,
+      }),
+    });
+    child.unref();
+    process.exit(0);
+  } catch (err) {
+    process.stderr.write(`[session-end.close-session] WARN: ${err.message}\n`);
+    process.exit(0);
+  }
+}
+
+function closeNow(reason) {
+  try {
     const sessionId = process.env.ENGRAM_SESSION_ID || '';
     if (!sessionId) {
       process.exit(0); // no spine opened this window — nothing to close.
