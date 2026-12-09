@@ -122,7 +122,6 @@
       "mcp__engram__fos_session",
       "mcp__engram__fos_event_emit",
       "mcp__engram__fos_registry",
-      "mcp__engram__fos_boot_skeleton",
       "mcp__engram__fos_decision",
       "mcp__engram__fos_blocker",
       "mcp__engram__fos_delivery",
