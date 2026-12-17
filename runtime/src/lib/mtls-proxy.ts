@@ -94,6 +94,37 @@ export function buildUpstreamUrl(upstream: string, inSearch: string, pinnedProje
   return `${upstream}${base}project=${pinnedProject}`;
 }
 
+// OWNER_OK_PATH_RE: the inbound paths the proxy forwards verbatim instead of
+// collapsing to the fixed MCP upstream, both the owner-authorization capture
+// hook's routes:
+//   POST /v1/authorizations/captures            (v2: verbatim capture, bound to every open request)
+//   POST /v1/authorizations/<uuid>/owner-ok     (v1, kept for the rollout of the old hook)
+// Exact, CASE-SENSITIVE match on the RAW path (no `i` flag; the uuid hex class
+// lists both cases itself): no encoded characters, no dot segments, no trailing
+// slash, canonical uuid.
+const OWNER_OK_PATH_RE =
+  /^\/v1\/authorizations\/(?:captures|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\/owner-ok)$/;
+
+// resolveUpstreamTarget: the upstream URL for one inbound request. Everything
+// keeps today's behaviour (buildUpstreamUrl on the fixed upstream) except the
+// allowlisted owner-ok request, which goes to the same upstream ORIGIN on its
+// own path. rawUrl is req.url as received (not re-normalised).
+export function resolveUpstreamTarget(
+  upstream: string,
+  method: string,
+  rawUrl: string,
+  pinnedProject?: string,
+): string {
+  const inUrl = new URL(rawUrl);
+  const afterOrigin = rawUrl.slice(inUrl.origin.length);
+  const q = afterOrigin.indexOf('?');
+  const rawPath = (q === -1 ? afterOrigin : afterOrigin.slice(0, q)).split('#')[0];
+  if (method === 'POST' && OWNER_OK_PATH_RE.test(rawPath) && inUrl.pathname === rawPath) {
+    return buildUpstreamUrl(new URL(upstream).origin + rawPath, inUrl.search, pinnedProject);
+  }
+  return buildUpstreamUrl(upstream, inUrl.search, pinnedProject);
+}
+
 // readPortMap: parses <stateDir>/port-map.json, never throws. Absent file,
 // corrupted JSON, a non-object document, or a missing/non-array `entries`
 // all degrade to an empty list — this must never abort daemon boot (mirrors
@@ -350,7 +381,7 @@ export function bindProxyListener(
 
       // Fixed upstream path — proxy is purpose-built for one endpoint.
       // Preserve query params from the incoming request.
-      const targetUrl = buildUpstreamUrl(upstream, inUrl.search, pinnedProject);
+      const targetUrl = resolveUpstreamTarget(upstream, req.method, req.url, pinnedProject);
 
       const upHeaders = buildUpstreamRequestHeaders(req.headers, {
         upstreamHost,

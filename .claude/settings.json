@@ -170,6 +170,10 @@
           {
             "type": "command",
             "command": "if [ -f __HIVEMIND_HOME__/.claude/hooks/user-prompt-submit.execute-boundary-turn-reset.js ]; then exec node __HIVEMIND_HOME__/.claude/hooks/user-prompt-submit.execute-boundary-turn-reset.js; fi"
+          },
+          {
+            "type": "command",
+            "command": "if [ -f __HIVEMIND_HOME__/.claude/hooks/user-prompt-submit.authorization-capture.js ]; then exec node __HIVEMIND_HOME__/.claude/hooks/user-prompt-submit.authorization-capture.js; fi"
           }
         ]
       }

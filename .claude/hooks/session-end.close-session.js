@@ -104,6 +104,12 @@ const GRACE_MS = Number(process.env.HIVEMIND_SESSIONEND_GRACE_MS) || 15000;
 const POLL_MS = Number(process.env.HIVEMIND_SESSIONEND_POLL_MS) || 250;
 const WATCH_PID = process.env.HIVEMIND_SESSIONEND_WATCH_PID || '';
 
+// The owner's own conversation process, exported by bin/hivemind (`exec` keeps its pid). A SessionEnd that fires in ANY
+// other process (a nested `claude -p` or SDK run started from Bash, a background task) inherits ENGRAM_SESSION_ID but is not
+// the owner's conversation: measured 2026-12-16, session a9fbdb1e closed (session-end-hook:other) under a live conversation.
+// Set and not our parent -> never close. Unset (a window launched before this export existed) -> the old pid-watch only.
+const OWNER_PID = process.env.HIVEMIND_OWNER_PID || '';
+
 main();
 
 function pidAlive(pid) {
@@ -146,6 +152,10 @@ function main() {
     const reason = String(input.reason || '');
     if (!CLOSE_REASONS.has(reason)) {
       process.exit(0); // clear/resume/logout/unknown/empty — window may be alive, do not close.
+    }
+
+    if (OWNER_PID && OWNER_PID !== String(process.ppid)) {
+      process.exit(0); // not the owner's own process: its end says nothing about the owner's conversation.
     }
 
     // Hand off to the detached watcher; the hook itself returns at once.

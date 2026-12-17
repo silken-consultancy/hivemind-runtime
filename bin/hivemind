@@ -3662,6 +3662,7 @@ cmd_open() {
     ENGRAM_DEVICE_ID="${ENGRAM_DEVICE_ID}" \
     HIVEMIND_HOME="${HIVEMIND_HOME}" \
     HIVEMIND_MODE="${_front}" \
+    HIVEMIND_OWNER_PID="$$" \
     claude --setting-sources user --mcp-config "${_LAUNCH_MCP_CONFIG}" --strict-mcp-config \
     ${_agents_args[@]+"${_agents_args[@]}"} "$@"
 }
