@@ -78,7 +78,7 @@ function main() {
   //   interactive      CLAUDE_CODE_ENTRYPOINT=cli      CLAUDE_CODE_SESSION_ATTENDED=1
   // Both are plain environment variables, so this check can be SPOOFED by
   // whoever launches the process. It is a mitigation only; the real guard is
-  // the server-side route check and the executing seat's transcript check.
+  // the server-side route check.
   if (isNonInteractive(process.env)) process.exit(0);
   const prompt = typeof input.prompt === 'string' ? input.prompt : '';
   if (!prompt) process.exit(0);
@@ -111,7 +111,7 @@ function isNonInteractive(vars) {
 // when the hook runs. No structural discriminator exists, so this matches the envelope marker at the very
 // START of the prompt (a typed prompt that quotes one mid-text is still captured).
 // Residual: a scheduled wakeup (turnOrigin "scheduled") carries free text with no marker; it cannot be told
-// apart here. The server-side twin and the executing seat's transcript check cover it.
+// apart here. The server-side twin does not cover it either: declared residual, owner ruling 2026-12-17.
 function isInjectedTurn(prompt) {
   const head = prompt.trimStart().slice(0, 80);
   return INJECTED_MARKERS.some((re) => re.test(head));
@@ -131,8 +131,8 @@ async function run(ctx) {
     prompt_sha256: crypto.createHash('sha256').update(prompt, 'utf8').digest('hex'),
     captured_by: CAPTURED_BY,
     claude_session_id: input.session_id || '',
-    // The row is not written yet at hook time, so no judgment here: the id lets the executing seat
-    // prove from the transcript that this turn was typed (bin/authz-turn-check.js). Absent = not provable.
+    // prompt_id is an inert audit field: stored, no consumer, no judgment here. Whether this turn was typed
+    // is not provable; that residual is declared by owner ruling 2026-12-17.
     ...(typeof input.prompt_id === 'string' && input.prompt_id ? { prompt_id: input.prompt_id } : {}),
     transcript_path: input.transcript_path || '',
     captured_at: new Date().toISOString(),
