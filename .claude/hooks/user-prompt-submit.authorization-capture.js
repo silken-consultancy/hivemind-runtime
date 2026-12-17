@@ -38,7 +38,7 @@
 //   open     -> POST /v1/mcp  tools/call fos_authorization {action:'open', session_id}
 //   capture  -> POST /v1/authorizations/captures  (REST, not an MCP action)
 //
-// Input (stdin): { session_id, prompt, transcript_path, ... }.
+// Input (stdin): { session_id, prompt, prompt_id, transcript_path, ... }.
 
 'use strict';
 
@@ -131,6 +131,9 @@ async function run(ctx) {
     prompt_sha256: crypto.createHash('sha256').update(prompt, 'utf8').digest('hex'),
     captured_by: CAPTURED_BY,
     claude_session_id: input.session_id || '',
+    // The row is not written yet at hook time, so no judgment here: the id lets the executing seat
+    // prove from the transcript that this turn was typed (bin/authz-turn-check.js). Absent = not provable.
+    ...(typeof input.prompt_id === 'string' && input.prompt_id ? { prompt_id: input.prompt_id } : {}),
     transcript_path: input.transcript_path || '',
     captured_at: new Date().toISOString(),
   };
